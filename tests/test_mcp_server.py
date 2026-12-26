@@ -93,7 +93,10 @@ async def test_tool_input_error_returns_its_message_as_mcp_error() -> None:
     assert isinstance(result.root, mcp_types.CallToolResult)
     assert result.root.isError
     assert isinstance(result.root.content[0], mcp_types.TextContent)
-    assert result.root.content[0].text == "tool input error: limit must be an integer from 1 to 50"
+    assert (
+        result.root.content[0].text
+        == "tool input error: limit must be an integer from 1 to 50"
+    )
 
 
 async def test_overlong_tool_input_error_is_truncated() -> None:

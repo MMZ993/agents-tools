@@ -175,11 +175,11 @@ def _create_server(
     if policy is not None and policy.permits(DISCOVERY_TOOL_ID):
         visible_tools[DISCOVERY_TOOL_ID] = discovery
 
-    def _denied_result(principal: str, name: str, message: str) -> mcp_types.CallToolResult:
+    def _denied_result(
+        principal: str, name: str, message: str
+    ) -> mcp_types.CallToolResult:
         record_invocation(principal, name, "denied")
-        audit_event(
-            "tool_invocation", principal=principal, tool=name, outcome="denied"
-        )
+        audit_event("tool_invocation", principal=principal, tool=name, outcome="denied")
         return mcp_types.CallToolResult(
             content=[mcp_types.TextContent(type="text", text=message)],
             isError=True,
