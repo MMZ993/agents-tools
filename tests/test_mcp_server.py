@@ -120,6 +120,8 @@ async def test_overlong_tool_input_error_is_truncated() -> None:
         )
     )
 
+    assert isinstance(result.root, mcp_types.CallToolResult)
+    assert isinstance(result.root.content[0], mcp_types.TextContent)
     text = result.root.content[0].text
     assert text.startswith("tool input error: ")
     assert len(text) < 300
