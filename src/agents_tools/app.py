@@ -19,6 +19,7 @@ from starlette.routing import Mount, Route
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from agents_tools.auth import authenticate
+from agents_tools.errors import ToolInputError
 from agents_tools.logging import audit_debug, audit_event, redact_arguments
 from agents_tools.metrics import record_authentication, record_invocation
 from agents_tools.models import ToolDefinition
@@ -174,6 +175,16 @@ def _create_server(
     if policy is not None and policy.permits(DISCOVERY_TOOL_ID):
         visible_tools[DISCOVERY_TOOL_ID] = discovery
 
+    def _denied_result(principal: str, name: str, message: str) -> mcp_types.CallToolResult:
+        record_invocation(principal, name, "denied")
+        audit_event(
+            "tool_invocation", principal=principal, tool=name, outcome="denied"
+        )
+        return mcp_types.CallToolResult(
+            content=[mcp_types.TextContent(type="text", text=message)],
+            isError=True,
+        )
+
     @server.list_tools()
     async def list_tools() -> list[mcp_types.Tool]:
         return [
@@ -217,13 +228,10 @@ def _create_server(
             result = await definition.handler(arguments)
             serialized_result = str(result)
         except DiscoveryError as error:
-            record_invocation(principal, name, "denied")
-            audit_event(
-                "tool_invocation", principal=principal, tool=name, outcome="denied"
-            )
-            return mcp_types.CallToolResult(
-                content=[mcp_types.TextContent(type="text", text=str(error))],
-                isError=True,
+            return _denied_result(principal, name, str(error))
+        except ToolInputError as error:
+            return _denied_result(
+                principal, name, f"tool input error: {error.visible_message()}"
             )
         except Exception:
             record_invocation(principal, name, "error")

@@ -3,6 +3,7 @@ import json
 import mcp.types as mcp_types
 
 from agents_tools.app import _create_server
+from agents_tools.errors import ToolInputError
 from agents_tools.models import ToolDefinition
 from agents_tools.policy import Policy
 
@@ -58,6 +59,67 @@ async def test_handler_exception_returns_generic_mcp_error_without_raising() -> 
     assert result.root.isError
     assert isinstance(result.root.content[0], mcp_types.TextContent)
     assert result.root.content[0].text == "tool invocation failed"
+
+
+async def _raise_input_error(_: dict[str, object]) -> None:
+    raise ToolInputError("limit must be an integer from 1 to 50")
+
+
+async def _raise_long_input_error(_: dict[str, object]) -> None:
+    raise ToolInputError("x" * 5000)
+
+
+async def test_tool_input_error_returns_its_message_as_mcp_error() -> None:
+    server = _create_server(
+        "calculator",
+        Policy("calculator", ("calc_add",), ()),
+        {
+            "calc_add": ToolDefinition(
+                tool_id="calc_add",
+                description="Add.",
+                input_schema={"type": "object", "additionalProperties": False},
+                handler=_raise_input_error,
+            )
+        },
+    )
+
+    result = await server.request_handlers[mcp_types.CallToolRequest](
+        mcp_types.CallToolRequest(
+            method="tools/call",
+            params=mcp_types.CallToolRequestParams(name="calc_add", arguments={}),
+        )
+    )
+
+    assert isinstance(result.root, mcp_types.CallToolResult)
+    assert result.root.isError
+    assert isinstance(result.root.content[0], mcp_types.TextContent)
+    assert result.root.content[0].text == "tool input error: limit must be an integer from 1 to 50"
+
+
+async def test_overlong_tool_input_error_is_truncated() -> None:
+    server = _create_server(
+        "calculator",
+        Policy("calculator", ("calc_add",), ()),
+        {
+            "calc_add": ToolDefinition(
+                tool_id="calc_add",
+                description="Add.",
+                input_schema={"type": "object", "additionalProperties": False},
+                handler=_raise_long_input_error,
+            )
+        },
+    )
+
+    result = await server.request_handlers[mcp_types.CallToolRequest](
+        mcp_types.CallToolRequest(
+            method="tools/call",
+            params=mcp_types.CallToolRequestParams(name="calc_add", arguments={}),
+        )
+    )
+
+    text = result.root.content[0].text
+    assert text.startswith("tool input error: ")
+    assert len(text) < 300
 
 
 async def test_result_serialization_failure_returns_generic_mcp_error() -> None:

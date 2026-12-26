@@ -32,6 +32,8 @@ def register() -> list[ToolDefinition]:
 
 `handler` must be asynchronous and receives validated agent-supplied arguments as a dictionary. It returns a value that the broker serializes as MCP text content. `input_schema` is the JSON Schema object published to MCP clients.
 
+Raise `agents_tools.errors.ToolInputError` for caller-correctable failures such as invalid argument values; the broker returns its fixed, provider-free message to the caller as an MCP error. Any other exception is reported only as `tool invocation failed`, so never put provider text in `ToolInputError`.
+
 ## Tool IDs
 
 Use lowercase underscore namespaces, for example `mail_read` or `calendar_events`. IDs must be unique across every mounted tool. Duplicate IDs, invalid definitions, missing `register()`, or import failures prevent broker startup.
